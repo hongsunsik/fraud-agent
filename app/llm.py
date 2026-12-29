@@ -9,7 +9,9 @@ def chat(messages, specs):
         "model": config.MODEL, "messages": messages, "tools": specs,
         "stream": False, "think": False, "options": {"temperature": 0, "num_ctx": 16384}})
     res.raise_for_status()
-    return res.json()["message"]
+    body = res.json()
+    # 비용을 재려고 읽은 토큰과 쓴 토큰을 더해 같이 준다
+    return body["message"] | {"tokens": body.get("prompt_eval_count", 0) + body.get("eval_count", 0)}
 
 
 def embed(texts):

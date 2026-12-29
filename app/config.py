@@ -1,3 +1,4 @@
+import hashlib
 import os
 from pathlib import Path
 
@@ -14,4 +15,13 @@ if env_file.exists():
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 OLLAMA_URL = os.environ.get("OLLAMA_URL") or "http://localhost:11434"
 MODEL = os.environ.get("MODEL") or "qwen3:8b"
+MAX_TOKENS = int(os.environ.get("MAX_TOKENS") or 100_000)  # 조사 한 번에 쓸 수 있는 토큰
+RECORD_DAYS = int(os.environ.get("RECORD_DAYS") or 90)  # 자세한 조사 기록을 두는 날수
 EMBED_MODEL = os.environ.get("EMBED_MODEL") or "bge-m3"
+
+
+def version():
+    """조사할 때 쓴 모델과 코드. 결과가 달라졌을 때 무엇이 바뀌었는지 찾으려고 조사마다 같이 저장한다."""
+    files = [*sorted((ROOT / "app").glob("*.py")), ROOT / "docs/rules.md"]
+    code = hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:8]
+    return {"model": MODEL, "embed_model": EMBED_MODEL, "code": code}

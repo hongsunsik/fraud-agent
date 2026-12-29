@@ -13,6 +13,8 @@ from app.tools import SUSPICIOUS
 def run_case(case):
     with db.connect() as conn:
         out = investigate(conn, case["alert_id"])
+    if out["stopped"] == "LLM 연결 실패":
+        raise RuntimeError("LLM 서버에 연결하지 못했습니다. 정답률을 잴 수 없습니다")
     got = out["report"]["verdict"] if out["report"] else "못 끝냄"
     return case | {"got": got, "ok": got == case["answer"], **out}
 
@@ -42,7 +44,7 @@ def main():
     folder = config.ROOT / "eval/results"
     folder.mkdir(exist_ok=True)
     path = folder / f"{datetime.now():%Y%m%d_%H%M%S}.json"
-    path.write_text(json.dumps({"model": config.MODEL, "results": results}, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    path.write_text(json.dumps({"version": config.version(), "results": results}, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     print("기록:", path.relative_to(config.ROOT))
 
 

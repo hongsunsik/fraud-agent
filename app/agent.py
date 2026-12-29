@@ -2,7 +2,9 @@
 import json
 import time
 
-from app import llm
+import requests
+
+from app import config, llm
 from app.tools import SPECS, SUSPICIOUS, TOOLS, VERDICTS
 
 PROMPT = """너는 은행의 이상거래 조사 담당자다.
@@ -29,6 +31,22 @@ def check_report(args, seen):
     return None
 
 
+def check_verdict(verdict, criteria):
+    """판단이 check_criteria 결과와 어긋나면 이유를, 맞으면 None을 돌려준다."""
+    over = [name for name, c in criteria.items() if c["결과"] == "넘음"]
+    unsure = [name for name, c in criteria.items() if c["결과"] == "애매함"]
+    if over:
+        allowed = over
+    elif unsure:
+        allowed = ["담당자 확인"]
+    else:
+        allowed = ["정상", "담당자 확인"]  # 기준에 안 걸려도 사람에게 넘기는 것은 막지 않는다
+    if verdict in allowed:
+        return None
+    return (f"check_criteria 결과와 다릅니다. 넘음: {over}, 애매함: {unsure}. "
+            f"verdict는 {allowed} 중 하나여야 합니다. reason도 여기에 맞게 다시 쓰세요")
+
+
 MUST_CHECK = {"compare_with_usual", "trace_money", "check_criteria", "search_rules"}
 
 
@@ -43,14 +61,25 @@ def txn_ids(result):
 
 
 def investigate(conn, alert_id, chat=llm.chat, max_steps=10):
-    """알림 하나를 조사한다. {"report": 보고서 또는 None, "steps": 부른 도구 기록}을 돌려준다."""
+    """알림 하나를 조사한다. report는 보고서(못 끝내면 None), stopped는 못 끝낸 이유,
+    steps는 부른 도구 기록, messages는 LLM과 주고받은 글 전부, tokens는 쓴 토큰 수."""
     messages = [{"role": "system", "content": PROMPT},
                 {"role": "user", "content": f"{alert_id}번 알림을 조사해 줘."}]
     steps, seen, called = [], set(), set()
+    tokens = 0
+
+    def finish(report, stopped=None):
+        return {"report": report, "stopped": stopped, "steps": steps, "messages": messages, "tokens": tokens}
 
     for _ in range(max_steps):
+        if tokens >= config.MAX_TOKENS:
+            return finish(None, "토큰 한도 초과")
         start = time.perf_counter()
-        reply = chat(messages, SPECS)
+        try:
+            reply = dict(chat(messages, SPECS))
+        except requests.exceptions.RequestException:
+            return finish(None, "LLM 연결 실패")  # 여기까지 한 기록은 남긴다
+        tokens += reply.pop("tokens", 0)
         seconds = round(time.perf_counter() - start, 2)
         messages.append(reply)
 
@@ -64,15 +93,24 @@ def investigate(conn, alert_id, chat=llm.chat, max_steps=10):
             key = name + json.dumps(args, sort_keys=True, ensure_ascii=False)
 
             if name == "submit_report":
-                skipped = MUST_CHECK - {s["tool"] for s in steps}
-                problem = f"먼저 확인해야 합니다: {sorted(skipped)}" if skipped else check_report(args, seen)
+                # 에러가 난 도구는 확인한 것으로 치지 않는다
+                done = {s["tool"]: s["result"] for s in steps if not str(s["result"]).startswith("에러")}
+                skipped = MUST_CHECK - done.keys()
+                if skipped:
+                    problem = f"먼저 확인해야 합니다: {sorted(skipped)}"
+                else:
+                    problem = check_report(args, seen) or check_verdict(args["verdict"], done["check_criteria"])
                 steps.append({"tool": name, "args": args, "result": problem or "접수됨", "seconds": seconds})
                 if problem is None:
                     report = {k: args[k] for k in ("verdict", "reason", "evidence")}
                     # 지급정지를 제안할지는 LLM이 아니라 규정대로 코드가 정한다
                     report["propose_block"] = report["verdict"] in SUSPICIOUS
-                    return {"report": report, "steps": steps}
+                    return finish(report)
                 result = f"에러: {problem}"
+            elif str(args.get("alert_id", alert_id)) != str(alert_id):
+                # LLM이 다른 알림 번호를 넣어도 다른 고객의 거래는 보여 주지 않는다
+                result = f"에러: 지금은 {alert_id}번 알림만 볼 수 있습니다"
+                steps.append({"tool": name, "args": args, "result": result, "seconds": seconds})
             elif key in called:
                 result = "에러: 같은 도구를 같은 값으로 이미 불렀습니다. 앞의 결과를 쓰세요"
                 steps.append({"tool": name, "args": args, "result": result, "seconds": seconds})
@@ -84,7 +122,7 @@ def investigate(conn, alert_id, chat=llm.chat, max_steps=10):
 
             messages.append({"role": "tool", "tool_name": name,
                              "content": json.dumps(result, ensure_ascii=False, default=str)})
-    return {"report": None, "steps": steps}
+    return finish(None, "반복 한도 초과")
 
 
 def run_tool(conn, name, args):
