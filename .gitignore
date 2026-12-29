@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+pg_data/
+eval/results/
+.DS_Store

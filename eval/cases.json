@@ -1,0 +1,162 @@
+[
+ {
+  "alert_id": 1,
+  "answer": "담당자 확인",
+  "scene": "slow_mule"
+ },
+ {
+  "alert_id": 2,
+  "answer": "거쳐 가는 계좌",
+  "scene": "mule"
+ },
+ {
+  "alert_id": 3,
+  "answer": "정상",
+  "scene": "repair"
+ },
+ {
+  "alert_id": 4,
+  "answer": "거쳐 가는 계좌",
+  "scene": "mule"
+ },
+ {
+  "alert_id": 5,
+  "answer": "담당자 확인",
+  "scene": "slow_mule"
+ },
+ {
+  "alert_id": 6,
+  "answer": "쪼개기",
+  "scene": "split"
+ },
+ {
+  "alert_id": 7,
+  "answer": "쪼개기",
+  "scene": "split"
+ },
+ {
+  "alert_id": 8,
+  "answer": "담당자 확인",
+  "scene": "known_at_night"
+ },
+ {
+  "alert_id": 9,
+  "answer": "계정 탈취",
+  "scene": "takeover"
+ },
+ {
+  "alert_id": 10,
+  "answer": "정상",
+  "scene": "new_phone"
+ },
+ {
+  "alert_id": 11,
+  "answer": "거쳐 가는 계좌",
+  "scene": "mule"
+ },
+ {
+  "alert_id": 12,
+  "answer": "정상",
+  "scene": "new_phone"
+ },
+ {
+  "alert_id": 13,
+  "answer": "담당자 확인",
+  "scene": "known_at_night"
+ },
+ {
+  "alert_id": 14,
+  "answer": "담당자 확인",
+  "scene": "two_near"
+ },
+ {
+  "alert_id": 15,
+  "answer": "담당자 확인",
+  "scene": "known_at_night"
+ },
+ {
+  "alert_id": 16,
+  "answer": "정상",
+  "scene": "house"
+ },
+ {
+  "alert_id": 17,
+  "answer": "담당자 확인",
+  "scene": "two_near"
+ },
+ {
+  "alert_id": 18,
+  "answer": "담당자 확인",
+  "scene": "two_near"
+ },
+ {
+  "alert_id": 19,
+  "answer": "쪼개기",
+  "scene": "split"
+ },
+ {
+  "alert_id": 20,
+  "answer": "정상",
+  "scene": "club"
+ },
+ {
+  "alert_id": 21,
+  "answer": "담당자 확인",
+  "scene": "two_near"
+ },
+ {
+  "alert_id": 22,
+  "answer": "정상",
+  "scene": "night"
+ },
+ {
+  "alert_id": 23,
+  "answer": "거쳐 가는 계좌",
+  "scene": "mule"
+ },
+ {
+  "alert_id": 24,
+  "answer": "계정 탈취",
+  "scene": "takeover"
+ },
+ {
+  "alert_id": 25,
+  "answer": "정상",
+  "scene": "club"
+ },
+ {
+  "alert_id": 26,
+  "answer": "계정 탈취",
+  "scene": "takeover"
+ },
+ {
+  "alert_id": 27,
+  "answer": "계정 탈취",
+  "scene": "takeover"
+ },
+ {
+  "alert_id": 28,
+  "answer": "담당자 확인",
+  "scene": "slow_mule"
+ },
+ {
+  "alert_id": 29,
+  "answer": "정상",
+  "scene": "house"
+ },
+ {
+  "alert_id": 30,
+  "answer": "쪼개기",
+  "scene": "split"
+ },
+ {
+  "alert_id": 31,
+  "answer": "담당자 확인",
+  "scene": "slow_mule"
+ },
+ {
+  "alert_id": 32,
+  "answer": "담당자 확인",
+  "scene": "known_at_night"
+ }
+]

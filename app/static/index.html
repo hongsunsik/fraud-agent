@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이상거래 조사</title>
+<style>
+  body { font: 15px/1.6 system-ui, sans-serif; margin: 0; color: #1d2430; background: #f5f6f8; }
+  header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #dde1e7; }
+  h1 { font-size: 18px; margin: 0; } h2 { font-size: 16px; margin: 0 0 8px; }
+  main { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 16px; padding: 16px 24px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  section { background: #fff; border: 1px solid #dde1e7; border-radius: 6px; padding: 16px; min-width: 0; }
+  #list button { display: block; width: 100%; text-align: left; font: inherit; background: none; border: 0; border-bottom: 1px solid #eceef2; padding: 10px 4px; cursor: pointer; }
+  #list button:hover, #list button:focus-visible { background: #eef3fb; }
+  #list small { color: #5b6575; display: block; }
+  .act { font: inherit; padding: 6px 14px; border-radius: 4px; border: 1px solid #1f5fbf; background: #1f5fbf; color: #fff; cursor: pointer; }
+  .act.no { background: #fff; color: #1f5fbf; } .act:disabled { opacity: .5; cursor: default; }
+  pre { background: #f5f6f8; padding: 10px; overflow: auto; max-height: 260px; font-size: 12px; }
+  .bad { color: #b3261e; } .good { color: #1b7a3d; }
+</style>
+<header><h1>이상거래 조사 <small>(연습용 데이터)</small></h1></header>
+<main>
+  <section><h2>알림</h2><div id="list"></div></section>
+  <section id="detail" aria-live="polite">왼쪽에서 알림을 고르세요.</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+async function api(path, options) {
+  const res = await fetch(path, options);
+  const body = await res.json();
+  if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "요청이 실패했습니다");
+  return body;
+}
+async function load() {
+  const rows = await api("/alerts");
+  $("list").replaceChildren(...rows.map(a => {
+    const b = el("button", `${a.id}번 · ${a.reason}`);
+    b.append(el("small", `${a.account_id} · ${a.amount.toLocaleString()}원 · ${a.verdict ?? "조사 전"}${a.account_status === "지급정지" ? " · 지급정지" : ""}`));
+    b.onclick = () => show(a);
+    return b;
+  }));
+}
+function show(a) {
+  const run = el("button", "조사 시작", "act");
+  const box = el("div");
+  $("detail").replaceChildren(el("h2", `${a.id}번 알림`), el("p", `${a.at.replace("T", " ")} · ${a.amount.toLocaleString()}원 · ${a.reason}`), run, box);
+  run.onclick = async () => {
+    run.disabled = true; box.replaceChildren(el("p", "조사하는 중입니다. 10초쯤 걸립니다."));
+    try { result(box, await api(`/alerts/${a.id}/investigate`, { method: "POST" })); await load(); }
+    catch (e) { box.replaceChildren(el("p", e.message, "bad")); }
+    run.disabled = false;
+  };
+}
+function result(box, r) {
+  box.replaceChildren();
+  if (!r.report) box.append(el("p", "조사를 끝내지 못했습니다. 담당자가 직접 확인해야 합니다.", "bad"));
+  else {
+    box.append(el("h2", `판단: ${r.report.verdict}`, r.report.verdict === "정상" ? "good" : "bad"), el("p", r.report.reason),
+               el("p", `근거 거래: ${r.report.evidence.join(", ")}`));
+    if (r.report.verdict === "담당자 확인") box.append(el("p", "기준에 애매하게 걸칩니다. 담당자가 직접 판단해야 합니다."));
+    if (r.approval_id) {
+      const line = el("p", "지급정지 제안: "), msg = el("span");
+      const buttons = ["승인", "거절"].map(d => {
+        const b = el("button", d, d === "승인" ? "act" : "act no");
+        b.onclick = async () => {
+          buttons.forEach(x => x.disabled = true);
+          try { await api(`/approvals/${r.approval_id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: d }) }); msg.textContent = ` ${d}했습니다`; await load(); }
+          catch (e) { msg.textContent = " " + e.message; }
+        };
+        return b;
+      });
+      line.append(...buttons, msg); box.append(line);
+    }
+  }
+  box.append(el("h2", "조사 과정"));
+  r.steps.forEach((s, i) => {
+    const d = el("details"); d.append(el("summary", `${i + 1}. ${s.tool ?? "글로 답함"} (${s.seconds}초)`), el("pre", JSON.stringify({ 넣은_값: s.args, 결과: s.result }, null, 1)));
+    box.append(d);
+  });
+}
+load().catch(e => $("list").textContent = e.message);
+</script>
+</html>
